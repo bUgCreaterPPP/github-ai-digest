@@ -22,7 +22,7 @@ MAX_OR_BRANCHES = 5  # GitHub Search rejects queries with too many OR branches
 
 
 def _token() -> str | None:
-    return os.getenv("GITHUB_TOKEN")
+    return os.getenv("GH_TOKEN")
 
 
 def _headers() -> dict:
