@@ -24,7 +24,7 @@ def main():
         sys.exit(1)
 
     print("Searching GitHub for trending AI repos...")
-    repos = fetch_top_repos(top_n=5)
+    repos = fetch_top_repos(top_n=10)
     if not repos:
         print("No repos found. Exiting.")
         sys.exit(1)
@@ -35,7 +35,8 @@ def main():
         name = repo["full_name"]
         stars = repo.get("stargazers_count", 0)
         heat = repo.get("_heat", 0)
-        print(f"  - {name} (stars={stars}, heat={heat:.1f})")
+        source = repo.get("_source", "?")
+        print(f"  - [{source}] {name} (stars={stars}, heat={heat:.1f})")
         readme = fetch_readme(name)
         repos_with_readmes.append((repo, readme))
 

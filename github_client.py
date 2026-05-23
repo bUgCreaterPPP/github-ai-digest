@@ -91,30 +91,65 @@ def _batched_search(keywords: list[str], qualifier: str) -> list[dict]:
     return list(results.values())
 
 
-def fetch_top_repos(top_n: int = 5) -> list[dict]:
-    """Fetch top N trending AI repos from GitHub."""
-    new_repos = _batched_search(AI_KEYWORDS, "created")
-    time.sleep(2)
-    active_repos = _batched_search(AI_KEYWORDS, "pushed")
+def fetch_top_repos(top_n: int = 10, new_ratio: float = 0.5) -> list[dict]:
+    """Fetch top N trending AI repos, balanced between new and established.
 
-    seen: dict[int, dict] = {}
-    for repo in new_repos:
-        rid = repo["id"]
-        seen[rid] = repo
+    new_ratio controls the proportion of new repos (created < 7 days).
+    """
+    new_candidates = _batched_search(AI_KEYWORDS, "created")
+    time.sleep(2)
+    active_candidates = _batched_search(AI_KEYWORDS, "pushed")
+
+    # Tag and score new repos by velocity
+    new_ids = {r["id"] for r in new_candidates}
+    for repo in new_candidates:
         repo["_heat"] = _heat_score(repo)
         repo["_source"] = "new"
 
-    for repo in active_repos:
-        rid = repo["id"]
-        if rid not in seen:
-            repo["_heat"] = _heat_score(repo)
-            repo["_source"] = "active"
-            seen[rid] = repo
+    # Established repos: pushed recently but created > 7 days ago, not in new list
+    established = [
+        r for r in active_candidates if r["id"] not in new_ids
+    ]
+    for repo in established:
+        repo["_heat"] = _heat_score(repo)
+        repo["_source"] = "established"
 
-    ranked = sorted(
-        seen.values(), key=lambda r: r["_heat"], reverse=True
-    )
-    return ranked[:top_n]
+    # Sort each group by heat
+    new_candidates.sort(key=lambda r: r["_heat"], reverse=True)
+    established.sort(key=lambda r: r["_heat"], reverse=True)
+
+    n_new = max(int(top_n * new_ratio), 1)
+    n_est = top_n - n_new
+
+    picked: list[dict] = []
+    seen: set[int] = set()
+
+    for repo in new_candidates[:n_new]:
+        picked.append(repo)
+        seen.add(repo["id"])
+
+    for repo in established[:n_est]:
+        if repo["id"] not in seen:
+            picked.append(repo)
+            seen.add(repo["id"])
+
+    # If either side is short, fill from the other
+    if len(picked) < top_n:
+        for repo in established[n_est:]:
+            if len(picked) >= top_n:
+                break
+            if repo["id"] not in seen:
+                picked.append(repo)
+                seen.add(repo["id"])
+    if len(picked) < top_n:
+        for repo in new_candidates[n_new:]:
+            if len(picked) >= top_n:
+                break
+            if repo["id"] not in seen:
+                picked.append(repo)
+                seen.add(repo["id"])
+
+    return picked[:top_n]
 
 
 def fetch_readme(repo_full_name: str) -> str | None:
