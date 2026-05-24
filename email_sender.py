@@ -9,7 +9,8 @@ def send_digest(markdown_body: str) -> None:
     """Send the daily digest via QQ SMTP."""
     qq_email = os.getenv("QQ_EMAIL")
     auth_code = os.getenv("QQ_SMTP_AUTH_CODE")
-    to_email = os.getenv("TO_EMAIL", qq_email)
+    to_email_raw = os.getenv("TO_EMAIL", qq_email)
+    recipients = [e.strip() for e in to_email_raw.split(",") if e.strip()]
 
     if not qq_email or not auth_code:
         raise RuntimeError("QQ_EMAIL and QQ_SMTP_AUTH_CODE must be set")
@@ -18,7 +19,7 @@ def send_digest(markdown_body: str) -> None:
 
     msg = MIMEMultipart("alternative")
     msg["From"] = qq_email
-    msg["To"] = to_email
+    msg["To"] = ", ".join(recipients)
     msg["Subject"] = f"GitHub AI 每日速报 — {today}"
 
     # Convert basic markdown to simple HTML for email
@@ -27,7 +28,7 @@ def send_digest(markdown_body: str) -> None:
 
     with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=30) as server:
         server.login(qq_email, auth_code)
-        server.sendmail(qq_email, to_email, msg.as_string())
+        server.sendmail(qq_email, recipients, msg.as_string())
 
 
 def _markdown_to_html(md: str) -> str:
