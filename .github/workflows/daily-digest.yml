@@ -2,8 +2,8 @@ name: Daily AI Digest
 
 on:
   schedule:
-    # UTC 02:00 = Beijing 10:00
-    - cron: "0 2 * * *"
+    # UTC 02:00 = Beijing 10:00, Monday & Thursday
+    - cron: "0 2 * * 1,4"
   workflow_dispatch:
 
 jobs:
