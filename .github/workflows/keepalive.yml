@@ -1,0 +1,35 @@
+name: Keep scheduled workflows active
+
+on:
+  schedule:
+    - cron: '23 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: keep-scheduled-workflows-active
+
+jobs:
+  keepalive:
+    if: github.repository == 'bUgCreaterPPP/github-ai-digest' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Keep schedules active after 45 days without a commit
+        shell: bash
+        run: |
+          last_commit=$(git log -1 --format=%ct)
+          age_days=$(( ($(date +%s) - last_commit) / 86400 ))
+          echo "Latest main commit is $age_days days old."
+          if (( age_days < 45 )); then
+            echo "No keepalive needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keep scheduled workflows active"
+          git push origin HEAD:refs/heads/main
